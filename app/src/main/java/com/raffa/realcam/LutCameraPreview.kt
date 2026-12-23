@@ -22,6 +22,7 @@ class LutCameraPreview @JvmOverloads constructor(
 ) : GLSurfaceView(context, attrs), Preview.SurfaceProvider {
 
     private val mainHandler = Handler(Looper.getMainLooper())
+
     private val mainExecutor = Executor { command ->
         mainHandler.post(command)
     }
@@ -41,6 +42,7 @@ class LutCameraPreview @JvmOverloads constructor(
 
     init {
         setEGLContextClientVersion(3)
+
         setRenderer(object : Renderer {
 
             override fun onSurfaceCreated(
@@ -50,7 +52,12 @@ class LutCameraPreview @JvmOverloads constructor(
                 lutRenderer.onSurfaceCreated(gl, config)
 
                 val textures = IntArray(1)
-                GLES30.glGenTextures(1, textures, 0)
+
+                GLES30.glGenTextures(
+                    1,
+                    textures,
+                    0
+                )
 
                 val textureId = textures[0]
 
@@ -91,7 +98,8 @@ class LutCameraPreview @JvmOverloads constructor(
 
                 surfaceTexture = texture
 
-                lutRenderer.setCameraTextureId(textureId)
+                // Nama fungsi disesuaikan dengan LutRenderer.kt.
+                lutRenderer.setCameraTexture(textureId)
 
                 providePendingRequest()
             }
@@ -101,21 +109,28 @@ class LutCameraPreview @JvmOverloads constructor(
                 width: Int,
                 height: Int
             ) {
-                lutRenderer.onSurfaceChanged(gl, width, height)
+                lutRenderer.onSurfaceChanged(
+                    gl,
+                    width,
+                    height
+                )
             }
 
             override fun onDrawFrame(gl: GL10?) {
+
                 val texture = surfaceTexture
 
                 if (texture != null) {
                     try {
                         texture.updateTexImage()
 
-                        // Ambil transform matrix terbaru dari kamera.
-                        texture.getTransformMatrix(textureMatrix)
+                        texture.getTransformMatrix(
+                            textureMatrix
+                        )
 
-                        // Hubungkan transform matrix ke LUT renderer.
-                        lutRenderer.setTextureTransform(textureMatrix)
+                        lutRenderer.setTextureTransform(
+                            textureMatrix
+                        )
 
                     } catch (_: RuntimeException) {
                         // Abaikan frame yang gagal diperbarui.
@@ -140,6 +155,7 @@ class LutCameraPreview @JvmOverloads constructor(
     }
 
     private fun providePendingRequest() {
+
         val texture = surfaceTexture ?: return
         val request = pendingRequest ?: return
 
@@ -148,12 +164,14 @@ class LutCameraPreview @JvmOverloads constructor(
         pendingRequest = null
 
         val surface = Surface(texture)
+
         cameraSurface = surface
 
         request.provideSurface(
             surface,
             mainExecutor
         ) {
+
             if (cameraSurface === surface) {
                 cameraSurface = null
             }
@@ -174,11 +192,13 @@ class LutCameraPreview @JvmOverloads constructor(
             lutRenderer.setIntensity(
                 intensity.coerceIn(0f, 1f)
             )
+
             requestRender()
         }
     }
 
     override fun onDetachedFromWindow() {
+
         val texture = surfaceTexture
         val surface = cameraSurface
 

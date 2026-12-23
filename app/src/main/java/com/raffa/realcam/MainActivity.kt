@@ -4,6 +4,7 @@ package com.raffa.realcam
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Bundle
+import android.os.Environment
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -27,33 +28,22 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import java.io.File
-import java.text.SimpleDateFormat
-import java.util.Locale
-import java.util.concurrent.ExecutorService
-import java.util.concurrent.Executors
 
 class MainActivity : ComponentActivity() {
 
-    private lateinit var cameraExecutor: ExecutorService
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        cameraExecutor = Executors.newSingleThreadExecutor()
 
         setContent {
             RealCamApp()
         }
-    }
-
-    override fun onDestroy() {
-        super.onDestroy()
-        cameraExecutor.shutdown()
     }
 }
 
 @Composable
 fun RealCamApp() {
     val context = LocalContext.current
+
     var permissionGranted by remember {
         mutableStateOf(
             ContextCompat.checkSelfPermission(
@@ -75,16 +65,28 @@ fun RealCamApp() {
         }
     }
 
-    var facing by remember { mutableIntStateOf(CameraSelector.LENS_FACING_BACK) }
-    var flashEnabled by remember { mutableStateOf(false) }
-    var imageCapture by remember { mutableStateOf<ImageCapture?>(null) }
-    var status by remember { mutableStateOf("REALCAM V1.0") }
+    var facing by remember {
+        mutableIntStateOf(CameraSelector.LENS_FACING_BACK)
+    }
+
+    var flashEnabled by remember {
+        mutableStateOf(false)
+    }
+
+    var imageCapture by remember {
+        mutableStateOf<ImageCapture?>(null)
+    }
+
+    var status by remember {
+        mutableStateOf("REALCAM V1.0")
+    }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(Color.Black)
     ) {
+
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -92,8 +94,17 @@ fun RealCamApp() {
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("REALCAM", color = Color.White, style = MaterialTheme.typography.titleLarge)
-            Text(status, color = Color.Gray, style = MaterialTheme.typography.labelSmall)
+            Text(
+                "REALCAM",
+                color = Color.White,
+                style = MaterialTheme.typography.titleLarge
+            )
+
+            Text(
+                status,
+                color = Color.Gray,
+                style = MaterialTheme.typography.labelSmall
+            )
         }
 
         Box(
@@ -105,11 +116,22 @@ fun RealCamApp() {
                 CameraPreview(
                     facing = facing,
                     flashEnabled = flashEnabled,
-                    onCaptureReady = { imageCapture = it }
+                    onCaptureReady = {
+                        imageCapture = it
+                    },
+                    onCameraError = {
+                        status = it
+                    }
                 )
             } else {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text("Izin kamera diperlukan", color = Color.White)
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        "Izin kamera diperlukan",
+                        color = Color.White
+                    )
                 }
             }
         }
@@ -122,46 +144,62 @@ fun RealCamApp() {
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            TextButton(onClick = {
-                flashEnabled = !flashEnabled
-            }) {
-                Text(if (flashEnabled) "FLASH ON" else "FLASH OFF", color = Color.White)
+
+            TextButton(
+                onClick = {
+                    flashEnabled = !flashEnabled
+                }
+            ) {
+                Text(
+                    if (flashEnabled) "FLASH ON" else "FLASH OFF",
+                    color = Color.White
+                )
             }
 
             Button(
                 onClick = {
                     val capture = imageCapture
+
                     if (capture != null) {
                         val folder = File(
-                            android.os.Environment.getExternalStoragePublicDirectory(
-                                android.os.Environment.DIRECTORY_PICTURES
+                            Environment.getExternalStoragePublicDirectory(
+                                Environment.DIRECTORY_PICTURES
                             ),
                             "REALCAM"
                         )
-                        folder.mkdirs()
+
+                        if (!folder.exists()) {
+                            folder.mkdirs()
+                        }
 
                         val file = File(
                             folder,
-                            "REALCAM_" + System.currentTimeMillis() + ".jpg"
+                            "REALCAM_${System.currentTimeMillis()}.jpg"
                         )
 
-                        val options = ImageCapture.OutputFileOptions.Builder(file).build()
+                        val options =
+                            ImageCapture.OutputFileOptions.Builder(file).build()
 
                         capture.takePicture(
                             options,
                             ContextCompat.getMainExecutor(context),
                             object : ImageCapture.OnImageSavedCallback {
+
                                 override fun onImageSaved(
                                     output: ImageCapture.OutputFileResults
                                 ) {
                                     status = "Foto tersimpan"
                                 }
 
-                                override fun onError(exception: ImageCaptureException) {
+                                override fun onError(
+                                    exception: ImageCaptureException
+                                ) {
                                     status = "Gagal mengambil foto"
                                 }
                             }
                         )
+                    } else {
+                        status = "Kamera belum siap"
                     }
                 },
                 shape = CircleShape,
@@ -170,14 +208,20 @@ fun RealCamApp() {
                 Text("●")
             }
 
-            TextButton(onClick = {
-                facing =
-                    if (facing == CameraSelector.LENS_FACING_BACK)
-                        CameraSelector.LENS_FACING_FRONT
-                    else
-                        CameraSelector.LENS_FACING_BACK
-            }) {
-                Text("FLIP", color = Color.White)
+            TextButton(
+                onClick = {
+                    facing =
+                        if (facing == CameraSelector.LENS_FACING_BACK) {
+                            CameraSelector.LENS_FACING_FRONT
+                        } else {
+                            CameraSelector.LENS_FACING_BACK
+                        }
+                }
+            ) {
+                Text(
+                    "FLIP",
+                    color = Color.White
+                )
             }
         }
 
@@ -196,48 +240,105 @@ fun RealCamApp() {
 fun CameraPreview(
     facing: Int,
     flashEnabled: Boolean,
-    onCaptureReady: (ImageCapture) -> Unit
+    onCaptureReady: (ImageCapture) -> Unit,
+    onCameraError: (String) -> Unit
 ) {
     val context = LocalContext.current
-    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+
+    val lifecycleOwner =
+        androidx.lifecycle.compose.LocalLifecycleOwner.current
+
+    val previewView = remember {
+        PreviewView(context)
+    }
+
+    val latestOnCaptureReady by rememberUpdatedState(onCaptureReady)
+    val latestOnCameraError by rememberUpdatedState(onCameraError)
 
     AndroidView(
         modifier = Modifier.fillMaxSize(),
-        factory = { ctx ->
-            val previewView = PreviewView(ctx)
+        factory = {
+            previewView
+        }
+    )
 
-            val cameraProviderFuture = ProcessCameraProvider.getInstance(ctx)
+    DisposableEffect(
+        previewView,
+        facing,
+        flashEnabled,
+        lifecycleOwner
+    ) {
+        var active = true
+        var boundProvider: ProcessCameraProvider? = null
 
-            cameraProviderFuture.addListener({
+        val cameraProviderFuture =
+            ProcessCameraProvider.getInstance(context)
+
+        cameraProviderFuture.addListener({
+
+            if (!active) {
+                return@addListener
+            }
+
+            try {
                 val cameraProvider = cameraProviderFuture.get()
+                boundProvider = cameraProvider
 
-                val preview = Preview.Builder().build().also {
-                    it.surfaceProvider = previewView.surfaceProvider
-                }
+                cameraProvider.unbindAll()
+
+                val preview = Preview.Builder()
+                    .build()
+                    .also {
+                        it.surfaceProvider = previewView.surfaceProvider
+                    }
 
                 val capture = ImageCapture.Builder()
-                    .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
+                    .setCaptureMode(
+                        ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY
+                    )
+                    .setFlashMode(
+                        if (flashEnabled) {
+                            ImageCapture.FLASH_MODE_ON
+                        } else {
+                            ImageCapture.FLASH_MODE_OFF
+                        }
+                    )
                     .build()
 
                 val selector = CameraSelector.Builder()
                     .requireLensFacing(facing)
                     .build()
 
-                try {
-                    cameraProvider.unbindAll()
-                    cameraProvider.bindToLifecycle(
-                        lifecycleOwner,
-                        selector,
-                        preview,
-                        capture
-                    )
-                    onCaptureReady(capture)
-                } catch (e: Exception) {
-                    e.printStackTrace()
-                }
-            }, ContextCompat.getMainExecutor(ctx))
+                val camera = cameraProvider.bindToLifecycle(
+                    lifecycleOwner,
+                    selector,
+                    preview,
+                    capture
+                )
 
-            previewView
+                if (flashEnabled && !camera.cameraInfo.hasFlashUnit()) {
+                    latestOnCameraError(
+                        "Flash tidak tersedia pada kamera ini"
+                    )
+                } else {
+                    latestOnCameraError("REALCAM V1.0")
+                }
+
+                latestOnCaptureReady(capture)
+
+            } catch (exception: Exception) {
+                latestOnCameraError(
+                    "Kamera gagal dibuka: ${
+                        exception.localizedMessage ?: "unknown"
+                    }"
+                )
+            }
+
+        }, ContextCompat.getMainExecutor(context))
+
+        onDispose {
+            active = false
+            boundProvider?.unbindAll()
         }
-    )
+    }
 }

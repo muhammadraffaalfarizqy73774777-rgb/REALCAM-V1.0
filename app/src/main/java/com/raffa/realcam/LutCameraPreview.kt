@@ -38,6 +38,9 @@ class LutCameraPreview @JvmOverloads constructor(
     @Volatile
     private var cameraSurface: Surface? = null
 
+    @Volatile
+    private var detached = false
+
     private val textureMatrix = FloatArray(16)
 
     init {
@@ -93,12 +96,13 @@ class LutCameraPreview @JvmOverloads constructor(
                 val texture = SurfaceTexture(textureId)
 
                 texture.setOnFrameAvailableListener {
-                    requestRender()
+                    if (!detached) {
+                        requestRender()
+                    }
                 }
 
                 surfaceTexture = texture
 
-                // Nama fungsi disesuaikan dengan LutRenderer.kt.
                 lutRenderer.setCameraTexture(textureId)
 
                 providePendingRequest()
@@ -117,10 +121,9 @@ class LutCameraPreview @JvmOverloads constructor(
             }
 
             override fun onDrawFrame(gl: GL10?) {
-
                 val texture = surfaceTexture
 
-                if (texture != null) {
+                if (texture != null && !detached) {
                     try {
                         texture.updateTexImage()
 
@@ -147,7 +150,17 @@ class LutCameraPreview @JvmOverloads constructor(
     override fun onSurfaceRequested(
         request: SurfaceRequest
     ) {
+        if (detached) {
+            request.willNotProvideSurface()
+            return
+        }
+
+        val previousRequest = pendingRequest
         pendingRequest = request
+
+        if (previousRequest != null) {
+            previousRequest.willNotProvideSurface()
+        }
 
         queueEvent {
             providePendingRequest()
@@ -155,56 +168,77 @@ class LutCameraPreview @JvmOverloads constructor(
     }
 
     private fun providePendingRequest() {
+        if (detached) return
 
         val texture = surfaceTexture ?: return
-        val request = pendingRequest ?: return
 
+        // Tunggu sampai Surface sebelumnya selesai digunakan.
         if (cameraSurface != null) return
 
+        val request = pendingRequest ?: return
         pendingRequest = null
 
-        val surface = Surface(texture)
+        val resolution = request.resolution
 
+        texture.setDefaultBufferSize(
+            resolution.width,
+            resolution.height
+        )
+
+        val surface = Surface(texture)
         cameraSurface = surface
 
         request.provideSurface(
             surface,
             mainExecutor
         ) {
+            // Callback hasil Surface dari CameraX.
+            queueEvent {
+                if (cameraSurface === surface) {
+                    cameraSurface = null
+                    surface.release()
+                }
 
-            if (cameraSurface === surface) {
-                cameraSurface = null
+                // Proses permintaan berikutnya jika ada.
+                providePendingRequest()
             }
-
-            surface.release()
         }
     }
 
     fun setLut(lut: CubeLut) {
         queueEvent {
-            lutRenderer.setLut(lut)
-            requestRender()
+            if (!detached) {
+                lutRenderer.setLut(lut)
+                requestRender()
+            }
         }
     }
 
     fun setLutIntensity(intensity: Float) {
         queueEvent {
-            lutRenderer.setIntensity(
-                intensity.coerceIn(0f, 1f)
-            )
+            if (!detached) {
+                lutRenderer.setIntensity(
+                    intensity.coerceIn(0f, 1f)
+                )
 
-            requestRender()
+                requestRender()
+            }
         }
     }
 
     override fun onDetachedFromWindow() {
+        detached = true
+
+        val request = pendingRequest
+        pendingRequest = null
+
+        request?.willNotProvideSurface()
 
         val texture = surfaceTexture
         val surface = cameraSurface
 
         surfaceTexture = null
         cameraSurface = null
-        pendingRequest = null
 
         if (texture != null || surface != null) {
             queueEvent {

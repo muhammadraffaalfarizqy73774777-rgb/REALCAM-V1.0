@@ -1,3 +1,4 @@
+
 package com.raffa.realcam
 
 import android.Manifest
@@ -13,7 +14,6 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.camera.core.Camera
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureException
@@ -54,7 +54,13 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
 
         setContent {
-            MaterialTheme {
+            MaterialTheme(
+                colorScheme = darkColorScheme(
+                    background = Color.Black,
+                    surface = Color(0xFF101010),
+                    primary = Color.White
+                )
+            ) {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = Color.Black
@@ -85,31 +91,54 @@ fun RealCamApp() {
         )
     }
 
-    val permissionLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { granted ->
-        cameraPermission = granted
-    }
+    val permissionLauncher =
+        rememberLauncherForActivityResult(
+            ActivityResultContracts.RequestPermission()
+        ) { granted ->
+            cameraPermission = granted
+        }
 
     LaunchedEffect(Unit) {
         if (!cameraPermission) {
-            permissionLauncher.launch(Manifest.permission.CAMERA)
+            permissionLauncher.launch(
+                Manifest.permission.CAMERA
+            )
         }
     }
 
     var facing by remember {
-        mutableIntStateOf(CameraSelector.LENS_FACING_BACK)
+        mutableIntStateOf(
+            CameraSelector.LENS_FACING_BACK
+        )
     }
 
-    var flashEnabled by remember { mutableStateOf(false) }
-    var imageCapture by remember { mutableStateOf<ImageCapture?>(null) }
-    var activeCamera by remember { mutableStateOf<Camera?>(null) }
-    var lutPreview by remember { mutableStateOf<LutCameraPreview?>(null) }
+    var flashEnabled by remember {
+        mutableStateOf(false)
+    }
 
-    var selectedLook by remember { mutableStateOf("Natural") }
-    var intensity by remember { mutableFloatStateOf(100f) }
-    var status by remember { mutableStateOf("READY") }
-    var capturing by remember { mutableStateOf(false) }
+    var imageCapture by remember {
+        mutableStateOf<ImageCapture?>(null)
+    }
+
+    var lutPreview by remember {
+        mutableStateOf<LutCameraPreview?>(null)
+    }
+
+    var selectedLook by remember {
+        mutableStateOf("Natural")
+    }
+
+    var intensity by remember {
+        mutableFloatStateOf(100f)
+    }
+
+    var status by remember {
+        mutableStateOf("READY")
+    }
+
+    var capturing by remember {
+        mutableStateOf(false)
+    }
 
     val looks = remember {
         listOf(
@@ -126,18 +155,23 @@ fun RealCamApp() {
         }
     }
 
-    val activeLook = looks.first { it.name == selectedLook }
+    val activeLook = looks.first {
+        it.name == selectedLook
+    }
 
+    // Update LUT when the selected look changes.
     LaunchedEffect(lutPreview, activeLook) {
         lutPreview?.setLut(activeLook.lut)
     }
 
+    // Update LUT intensity.
     LaunchedEffect(lutPreview, intensity) {
-        lutPreview?.setLutIntensity(intensity / 100f)
+        lutPreview?.setLutIntensity(
+            intensity / 100f
+        )
     }
 
-    // CAMERA X SETUP
-
+    // CAMERA X BINDING
     DisposableEffect(
         cameraPermission,
         facing,
@@ -149,11 +183,11 @@ fun RealCamApp() {
 
         if (!cameraPermission || previewView == null) {
             imageCapture = null
-            activeCamera = null
+
             onDispose { }
         } else {
             var effectActive = true
-            var provider: ProcessCameraProvider? = null
+            var cameraProvider: ProcessCameraProvider? = null
             var boundPreview: Preview? = null
             var boundCapture: ImageCapture? = null
 
@@ -164,10 +198,10 @@ fun RealCamApp() {
                 if (!effectActive) return@addListener
 
                 try {
-                    val cameraProvider = cameraFuture.get()
-                    provider = cameraProvider
+                    val provider = cameraFuture.get()
+                    cameraProvider = provider
 
-                    cameraProvider.unbindAll()
+                    provider.unbindAll()
 
                     val preview = Preview.Builder()
                         .build()
@@ -188,11 +222,12 @@ fun RealCamApp() {
                         )
                         .build()
 
-                    val selector = CameraSelector.Builder()
-                        .requireLensFacing(facing)
-                        .build()
+                    val selector =
+                        CameraSelector.Builder()
+                            .requireLensFacing(facing)
+                            .build()
 
-                    val camera = cameraProvider.bindToLifecycle(
+                    val camera = provider.bindToLifecycle(
                         lifecycleOwner,
                         selector,
                         preview,
@@ -200,15 +235,13 @@ fun RealCamApp() {
                     )
 
                     if (!effectActive) {
-                        cameraProvider.unbind(preview, capture)
+                        provider.unbind(preview, capture)
                         return@addListener
                     }
 
                     boundPreview = preview
                     boundCapture = capture
-
                     imageCapture = capture
-                    activeCamera = camera
 
                     status = if (
                         flashEnabled &&
@@ -221,10 +254,9 @@ fun RealCamApp() {
 
                 } catch (error: Exception) {
                     imageCapture = null
-                    activeCamera = null
 
                     status = "CAMERA ERROR: ${
-                        error.localizedMessage ?: "unknown"
+                        error.localizedMessage ?: "Unknown error"
                     }"
                 }
 
@@ -232,40 +264,36 @@ fun RealCamApp() {
 
             onDispose {
                 effectActive = false
-
                 imageCapture = null
-                activeCamera = null
 
-                val currentProvider = provider
-                val currentPreview = boundPreview
-                val currentCapture = boundCapture
+                val provider = cameraProvider
+                val preview = boundPreview
+                val capture = boundCapture
 
                 if (
-                    currentProvider != null &&
-                    currentPreview != null &&
-                    currentCapture != null
+                    provider != null &&
+                    preview != null &&
+                    capture != null
                 ) {
-                    currentProvider.unbind(
-                        currentPreview,
-                        currentCapture
-                    )
+                    provider.unbind(preview, capture)
                 }
             }
         }
     }
 
     // OPENGL LIFECYCLE
-
     val latestPreview by rememberUpdatedState(lutPreview)
 
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
-                Lifecycle.Event.ON_RESUME ->
+                Lifecycle.Event.ON_RESUME -> {
                     latestPreview?.onResume()
+                }
 
-                Lifecycle.Event.ON_PAUSE ->
+                Lifecycle.Event.ON_PAUSE -> {
                     latestPreview?.onPause()
+                }
 
                 else -> Unit
             }
@@ -287,8 +315,7 @@ fun RealCamApp() {
         }
     }
 
-    // MAIN USER INTERFACE
-
+    // MAIN INTERFACE
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -296,7 +323,6 @@ fun RealCamApp() {
     ) {
 
         // HEADER
-
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -304,7 +330,8 @@ fun RealCamApp() {
                     horizontal = 20.dp,
                     vertical = 13.dp
                 ),
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement =
+                Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column {
@@ -336,7 +363,6 @@ fun RealCamApp() {
         }
 
         // CAMERA PREVIEW
-
         Box(
             modifier = Modifier
                 .weight(1f)
@@ -352,11 +378,15 @@ fun RealCamApp() {
                             lutPreview = view
 
                             view.setLut(activeLook.lut)
-                            view.setLutIntensity(intensity / 100f)
+                            view.setLutIntensity(
+                                intensity / 100f
+                            )
 
                             if (
-                                lifecycleOwner.lifecycle.currentState
-                                    .isAtLeast(Lifecycle.State.RESUMED)
+                                lifecycleOwner.lifecycle
+                                    .currentState.isAtLeast(
+                                        Lifecycle.State.RESUMED
+                                    )
                             ) {
                                 view.onResume()
                             }
@@ -369,7 +399,9 @@ fun RealCamApp() {
                         }
 
                         view.setLut(activeLook.lut)
-                        view.setLutIntensity(intensity / 100f)
+                        view.setLutIntensity(
+                            intensity / 100f
+                        )
                     }
                 )
 
@@ -385,7 +417,9 @@ fun RealCamApp() {
                     )
 
                     Text(
-                        text = selectedLook.uppercase(Locale.ROOT),
+                        text = selectedLook.uppercase(
+                            Locale.ROOT
+                        ),
                         color = Color.White,
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Bold
@@ -405,14 +439,17 @@ fun RealCamApp() {
             } else {
                 Column(
                     modifier = Modifier.align(Alignment.Center),
-                    horizontalAlignment = Alignment.CenterHorizontally
+                    horizontalAlignment =
+                        Alignment.CenterHorizontally
                 ) {
                     Text(
                         text = "IZIN KAMERA DIPERLUKAN",
                         color = Color.White
                     )
 
-                    Spacer(modifier = Modifier.height(10.dp))
+                    Spacer(
+                        modifier = Modifier.height(10.dp)
+                    )
 
                     Button(
                         onClick = {
@@ -428,7 +465,6 @@ fun RealCamApp() {
         }
 
         // LUT PANEL
-
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -440,7 +476,8 @@ fun RealCamApp() {
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement =
+                    Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
@@ -461,8 +498,11 @@ fun RealCamApp() {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(7.dp)
+                    .horizontalScroll(
+                        rememberScrollState()
+                    ),
+                horizontalArrangement =
+                    Arrangement.spacedBy(7.dp)
             ) {
                 looks.forEach { look ->
                     FilterChip(
@@ -493,7 +533,6 @@ fun RealCamApp() {
         }
 
         // CAMERA CONTROLS
-
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -502,12 +541,12 @@ fun RealCamApp() {
                     horizontal = 22.dp,
                     vertical = 12.dp
                 ),
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement =
+                Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
 
             // FLASH
-
             IconButton(
                 onClick = {
                     flashEnabled = !flashEnabled
@@ -531,7 +570,6 @@ fun RealCamApp() {
             }
 
             // SHUTTER
-
             Button(
                 onClick = {
                     val capture = imageCapture
@@ -545,12 +583,10 @@ fun RealCamApp() {
                         saveCapturedPhoto(
                             context = context,
                             capture = capture,
-
                             onSaved = { message ->
                                 capturing = false
                                 status = message
                             },
-
                             onError = { message ->
                                 capturing = false
                                 status = message
@@ -558,16 +594,15 @@ fun RealCamApp() {
                         )
                     }
                 },
-
                 enabled = imageCapture != null && !capturing,
                 shape = CircleShape,
                 modifier = Modifier.size(70.dp),
                 contentPadding = PaddingValues(0.dp),
-
                 colors = ButtonDefaults.buttonColors(
                     containerColor = Color.White,
                     contentColor = Color.Black,
-                    disabledContainerColor = Color(0xFF555555)
+                    disabledContainerColor =
+                        Color(0xFF555555)
                 )
             ) {
                 Icon(
@@ -578,7 +613,6 @@ fun RealCamApp() {
             }
 
             // SWITCH CAMERA
-
             IconButton(
                 onClick = {
                     facing = if (
@@ -594,7 +628,8 @@ fun RealCamApp() {
                 enabled = cameraPermission
             ) {
                 Icon(
-                    imageVector = Icons.Filled.FlipCameraAndroid,
+                    imageVector =
+                        Icons.Filled.FlipCameraAndroid,
                     contentDescription = "Switch camera",
                     tint = Color.White,
                     modifier = Modifier.size(25.dp)
@@ -603,7 +638,6 @@ fun RealCamApp() {
         }
 
         // FOOTER
-
         Text(
             text = "Original By M.RAFFA ALFARIZQI",
             color = Color(0xFF777777),
@@ -627,21 +661,4 @@ private fun saveCapturedPhoto(
     onSaved: (String) -> Unit,
     onError: (String) -> Unit
 ) {
-    val timestamp = SimpleDateFormat(
-        "yyyyMMdd_HHmmss",
-        Locale.US
-    ).format(Date())
-
-    val fileName = "REALCAM_$timestamp.jpg"
-    val mainExecutor = ContextCompat.getMainExecutor(context)
-
-    val outputOptions: ImageCapture.OutputFileOptions
-    var pendingUri: Uri? = null
-
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-        val values = ContentValues().apply {
-            put(MediaStore.Images.Media.DISPLAY_NAME, fileName)
-            put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
-            put(
-                MediaStore.Images.Media.RELATIVE_PATH,
-                "${Environment.DIRECTORY_PICTURES}/REALCAM
+    val timestamp =

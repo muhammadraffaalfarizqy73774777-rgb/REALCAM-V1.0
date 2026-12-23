@@ -705,4 +705,56 @@ private fun saveCapturedPhoto(
             put(MediaStore.Images.Media.DISPLAY_NAME, fileName)
             put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
             put(
-                MediaStore.Images.Med
+                                MediaStore.Images.Media.RELATIVE_PATH,
+                "${Environment.DIRECTORY_PICTURES}/$APP_FOLDER"
+            )
+        }
+
+        outputOptions =
+            ImageCapture.OutputFileOptions.Builder(
+                context.contentResolver,
+                MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+                values
+            ).build()
+
+    } else {
+
+        val picturesDir = File(
+            context.getExternalFilesDir(Environment.DIRECTORY_PICTURES),
+            APP_FOLDER
+        )
+
+        if (!picturesDir.exists()) {
+            picturesDir.mkdirs()
+        }
+
+        val photoFile = File(picturesDir, fileName)
+
+        outputOptions =
+            ImageCapture.OutputFileOptions.Builder(photoFile)
+                .build()
+    }
+
+    capture.takePicture(
+        outputOptions,
+        ContextCompat.getMainExecutor(context),
+        object : ImageCapture.OnImageSavedCallback {
+
+            override fun onImageSaved(
+                output: ImageCapture.OutputFileResults
+            ) {
+                onSaved("PHOTO SAVED: $fileName")
+            }
+
+            override fun onError(
+                exception: ImageCaptureException
+            ) {
+                onError(
+                    "SAVE ERROR: ${
+                        exception.localizedMessage ?: "Unknown error"
+                    }"
+                )
+            }
+        }
+    )
+}

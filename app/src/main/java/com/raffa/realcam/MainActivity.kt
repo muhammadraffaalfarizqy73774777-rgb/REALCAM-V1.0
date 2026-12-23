@@ -758,3 +758,81 @@ private fun saveCapturedPhoto(
         }
     )
 }
+// ============================================================
+// LUT GENERATOR
+// ============================================================
+
+private fun createLookLut(name: String): CubeLut {
+
+    val size = 17
+    val values = FloatArray(size * size * size * 3)
+
+    var index = 0
+
+    for (b in 0 until size) {
+        for (g in 0 until size) {
+            for (r in 0 until size) {
+
+                val red = r.toFloat() / (size - 1)
+                val green = g.toFloat() / (size - 1)
+                val blue = b.toFloat() / (size - 1)
+
+                val output = when (name) {
+
+                    "Natural" -> {
+                        floatArrayOf(red, green, blue)
+                    }
+
+                    "Cinematic" -> {
+                        floatArrayOf(
+                            (red * 1.08f + 0.015f).coerceIn(0f, 1f),
+                            (green * 0.98f + 0.008f).coerceIn(0f, 1f),
+                            (blue * 0.92f + 0.025f).coerceIn(0f, 1f)
+                        )
+                    }
+
+                    "Vintage" -> {
+                        floatArrayOf(
+                            (red * 0.92f + 0.08f).coerceIn(0f, 1f),
+                            (green * 0.88f + 0.07f).coerceIn(0f, 1f),
+                            (blue * 0.78f + 0.10f).coerceIn(0f, 1f)
+                        )
+                    }
+
+                    "B&W" -> {
+                        val gray =
+                            (red * 0.299f +
+                             green * 0.587f +
+                             blue * 0.114f)
+
+                        floatArrayOf(gray, gray, gray)
+                    }
+
+                    "Portrait" -> {
+                        floatArrayOf(
+                            (red * 1.04f + 0.015f).coerceIn(0f, 1f),
+                            (green * 1.02f + 0.008f).coerceIn(0f, 1f),
+                            (blue * 0.97f + 0.012f).coerceIn(0f, 1f)
+                        )
+                    }
+
+                    else -> {
+                        floatArrayOf(red, green, blue)
+                    }
+                }
+
+                values[index++] = output[0]
+                values[index++] = output[1]
+                values[index++] = output[2]
+            }
+        }
+    }
+
+    return CubeLut(
+        title = name,
+        size = size,
+        domainMin = floatArrayOf(0f, 0f, 0f),
+        domainMax = floatArrayOf(1f, 1f, 1f),
+        rgb = values
+    )
+}
